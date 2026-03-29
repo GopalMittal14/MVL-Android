@@ -1,0 +1,3 @@
+-keep class com.mvl.app.data.** { *; }
+-keepattributes Signature
+-keepattributes *Annotation*
