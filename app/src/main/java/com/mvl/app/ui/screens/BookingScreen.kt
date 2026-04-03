@@ -1,17 +1,13 @@
 package com.mvl.app.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.mvl.app.ui.components.*
 import com.mvl.app.ui.theme.*
 import com.mvl.app.viewmodel.MVLViewModel
@@ -43,102 +39,33 @@ fun BookingScreen(
                 CircularProgressIndicator(color = YellowPrimary)
             }
         } else {
-            // Bordered card showing A and B location info
-            Column(
-                modifier = Modifier
-                    .padding(16.dp)
-                    .border(1.5.dp, Color(0xFF64B5F6), RoundedCornerShape(4.dp))
-            ) {
-                // Location A
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
-                ) {
-                    Text(
-                        text = "A",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary,
-                        modifier = Modifier.width(24.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = mapLocA?.let { it.nickname.ifEmpty { it.name } }
-                            ?: locA?.name ?: "location name",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary
-                    )
-                }
+            // Location A Block (Screen 3)
+            ScreenHeader(
+                label = "A",
+                locationName = mapLocA?.let { it.nickname.ifEmpty { it.name } } ?: locA?.name ?: "location name"
+            )
+            LocationInfoRow(label = "aqi", value = (locA?.aqi ?: mapLocA?.aqi ?: 0).toString())
+            LocationInfoRow(label = "nickname", value = mapLocA?.nickname?.ifEmpty { "home" } ?: "home")
 
-                LocationInfoRow(
-                    label = "aqi",
-                    value = (locA?.aqi ?: mapLocA?.aqi ?: 0).toString()
-                )
-                LocationInfoRow(
-                    label = "nickname",
-                    value = mapLocA?.nickname?.ifEmpty { "home" } ?: "home"
-                )
+            Spacer(modifier = Modifier.height(16.dp))
+            SectionDivider()
 
-                SectionDivider()
-
-                // Location B
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
-                ) {
-                    Text(
-                        text = "B",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary,
-                        modifier = Modifier.width(24.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = mapLocB?.let { it.nickname.ifEmpty { it.name } }
-                            ?: locB?.name ?: "location name",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary
-                    )
-                }
-
-                LocationInfoRow(
-                    label = "aqi",
-                    value = (locB?.aqi ?: mapLocB?.aqi ?: 0).toString()
-                )
-                LocationInfoRow(
-                    label = "nickname",
-                    value = mapLocB?.nickname?.ifEmpty { "office" } ?: "office"
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-            }
+            // Location B Block
+            ScreenHeader(
+                label = "B",
+                locationName = mapLocB?.let { it.nickname.ifEmpty { it.name } } ?: locB?.name ?: "location name"
+            )
+            LocationInfoRow(label = "aqi", value = (locB?.aqi ?: mapLocB?.aqi ?: 0).toString())
+            LocationInfoRow(label = "nickname", value = mapLocB?.nickname?.ifEmpty { "office" } ?: "office")
 
             Spacer(modifier = Modifier.weight(1f))
 
             // Price row
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "price",
-                    fontSize = 15.sp,
-                    color = TextSecondary
-                )
-                Text(
-                    text = price.toInt().toString(),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = TextPrimary
-                )
-            }
+            LocationInfoRow(
+                label = "price",
+                value = price.toInt().toString(),
+                isBold = true
+            )
 
             // V Button
             VButton(
@@ -147,7 +74,7 @@ fun BookingScreen(
                     viewModel.resetBookingState()
                     onNavigateToHistory()
                 },
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                modifier = Modifier.padding(16.dp)
             )
         }
     }

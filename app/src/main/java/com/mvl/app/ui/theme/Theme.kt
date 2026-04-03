@@ -12,8 +12,9 @@ val White = Color(0xFFFFFFFF)
 val LightGray = Color(0xFFF5F5F5)
 val MediumGray = Color(0xFF9E9E9E)
 val DividerColor = Color(0xFFE0E0E0)
-val TextPrimary = Color(0xFF212121)
+val TextPrimary = Color(0xFF000000)
 val TextSecondary = Color(0xFF757575)
+val BlueBorder = Color(0xFF64B5F6)
 
 private val LightColorScheme = lightColorScheme(
     primary = YellowPrimary,

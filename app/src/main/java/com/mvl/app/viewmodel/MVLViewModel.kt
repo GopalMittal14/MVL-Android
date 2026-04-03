@@ -17,7 +17,7 @@ data class MapUiState(
     val locationB: LocationInfo? = null,
     val vButtonState: VButtonState = VButtonState.SET_A,
     val isLoading: Boolean = false,
-    val markerPosition: LatLng = LatLng(37.5665, 126.9780) // Seoul default
+    val markerPosition: LatLng = LatLng(37.5665, 126.9780)
 )
 
 data class BookingUiState(
@@ -132,7 +132,6 @@ class MVLViewModel : ViewModel() {
                 val response = bookingService.postBooking(request)
                 _bookingState.value = BookingUiState(bookingResponse = response)
 
-                // Add to history
                 val newItem = BookingHistoryItem(
                     id = response.id,
                     labelA = locA.nickname.ifEmpty { locA.name },
@@ -146,7 +145,6 @@ class MVLViewModel : ViewModel() {
                     totalPrice = currentHistory.sumOf { it.price }
                 )
 
-                // Reset map state for next booking
                 _mapState.value = MapUiState(
                     currentAqi = state.currentAqi,
                     markerPosition = state.markerPosition

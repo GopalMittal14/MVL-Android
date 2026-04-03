@@ -7,10 +7,9 @@ interface BookingService {
     suspend fun postBooking(request: BookingRequest): BookingResponse
 }
 
-// Mock implementation — no real server needed
 class MockBookingService : BookingService {
     override suspend fun postBooking(request: BookingRequest): BookingResponse {
-        delay(800) // simulate network delay
+        delay(800)
         return BookingResponse(
             id = UUID.randomUUID().toString(),
             a = request.a,
@@ -20,20 +19,16 @@ class MockBookingService : BookingService {
     }
 }
 
-// AQI fetching — mocked since no real API key provided
 object AqiRepository {
     suspend fun getAqi(latitude: Double, longitude: Double): Int {
-        delay(300) // simulate network
-        // Return a realistic mock AQI value based on coordinates
+        delay(300)
         return (20 + (latitude * longitude).toInt().and(0xFF) % 160).coerceIn(0, 300)
     }
 }
 
-// Reverse geocoding — uses a mock since Maps API key needed at runtime
 object GeocodingRepository {
     suspend fun getAddressName(latitude: Double, longitude: Double): String {
-        delay(400) // simulate geocoding
-        // Mock response — in production, use Geocoder or Maps API
+        delay(400)
         val streetNames = listOf(
             "Balam Rd", "Circuit Rd", "Main Street", "Park Avenue",
             "Harbor View", "Maple Lane", "Oak Drive", "River Walk"

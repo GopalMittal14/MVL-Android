@@ -1,5 +1,12 @@
 package com.mvl.app.ui.screens
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -12,7 +19,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import com.google.android.gms.maps.CameraUpdateFactory
+import com.google.android.gms.maps.MapsInitializer
+import com.google.android.gms.maps.model.BitmapDescriptor
+import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.*
@@ -20,14 +31,7 @@ import com.mvl.app.ui.components.*
 import com.mvl.app.ui.theme.*
 import com.mvl.app.viewmodel.MVLViewModel
 import com.mvl.app.viewmodel.VButtonState
-import android.Manifest
-import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.ui.draw.shadow
-import androidx.core.content.ContextCompat
-import com.google.android.gms.location.LocationServices
-import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 @Composable
 fun MapScreen(
@@ -38,27 +42,29 @@ fun MapScreen(
     val mapState by viewModel.mapState.collectAsState()
     val context = LocalContext.current
 
+    LaunchedEffect(Unit) {
+        MapsInitializer.initialize(context)
+    }
+
     val cameraPositionState = rememberCameraPositionState {
         position = CameraPosition.fromLatLngZoom(mapState.markerPosition, 15f)
     }
 
-    // Location permission
+    val markerState = remember { MarkerState(mapState.markerPosition) }
+    var isUserDraggingMarker by remember { mutableStateOf(false) }
+
+    LaunchedEffect(mapState.markerPosition) {
+        if (!isUserDraggingMarker && markerState.position != mapState.markerPosition) {
+            markerState.position = mapState.markerPosition
+            cameraPositionState.animate(CameraUpdateFactory.newLatLng(mapState.markerPosition))
+        }
+    }
+
     var locationGranted by remember { mutableStateOf(false) }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         locationGranted = granted
-        if (granted) {
-            val fusedClient = LocationServices.getFusedLocationProviderClient(context)
-            try {
-                fusedClient.lastLocation.addOnSuccessListener { location ->
-                    location?.let {
-                        val latLng = LatLng(it.latitude, it.longitude)
-                        viewModel.onMarkerMoved(latLng)
-                    }
-                }
-            } catch (_: SecurityException) {}
-        }
     }
 
     LaunchedEffect(Unit) {
@@ -67,146 +73,118 @@ fun MapScreen(
         ) == PackageManager.PERMISSION_GRANTED
         if (hasPermission) {
             locationGranted = true
-            val fusedClient = LocationServices.getFusedLocationProviderClient(context)
-            try {
-                val location = fusedClient.lastLocation.await()
-                location?.let {
-                    val latLng = LatLng(it.latitude, it.longitude)
-                    viewModel.onMarkerMoved(latLng)
-                    cameraPositionState.animate(
-                        CameraUpdateFactory.newLatLngZoom(latLng, 15f)
-                    )
-                }
-            } catch (_: Exception) {}
         } else {
             permissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
         }
     }
 
-    // Detect map camera movement to update marker position and AQI
-    LaunchedEffect(cameraPositionState.isMoving) {
-        if (!cameraPositionState.isMoving) {
-            val center = cameraPositionState.position.target
-            viewModel.onMarkerMoved(center)
-        }
+    LaunchedEffect(markerState) {
+        snapshotFlow { markerState.dragState }
+            .distinctUntilChanged()
+            .collect { dragState ->
+                isUserDraggingMarker = dragState != DragState.END
+                if (dragState == DragState.END) {
+                    viewModel.onMarkerMoved(markerState.position)
+                }
+            }
     }
 
-    val vButtonLabel = when (mapState.vButtonState) {
-        VButtonState.SET_A -> "Set A"
-        VButtonState.SET_B -> "Set B"
-        VButtonState.BOOK -> "Book"
+    var markerIcon by remember { mutableStateOf<BitmapDescriptor?>(null) }
+    LaunchedEffect(context) {
+        markerIcon = bitmapDescriptorFromVector(context, com.mvl.app.R.drawable.ic_map_marker)
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // Full-screen map
         GoogleMap(
             modifier = Modifier.fillMaxSize(),
             cameraPositionState = cameraPositionState,
-            properties = MapProperties(
-                isMyLocationEnabled = locationGranted
-            ),
-            uiSettings = MapUiSettings(
-                myLocationButtonEnabled = false,
-                zoomControlsEnabled = false
-            )
-        )
-
-        // Center pin marker (fixed in the center of the screen)
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
+            properties = MapProperties(isMyLocationEnabled = locationGranted),
+            uiSettings = MapUiSettings(myLocationButtonEnabled = false, zoomControlsEnabled = false)
         ) {
-            CenterMarker()
+            Marker(
+                state = markerState,
+                draggable = true,
+                icon = markerIcon
+            )
         }
 
-        // AQI badge — top right
-        AqiBadge(
-            aqi = mapState.currentAqi,
+        Row(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(top = 16.dp, end = 16.dp)
                 .statusBarsPadding()
-                .shadow(2.dp, RoundedCornerShape(4.dp))
-        )
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(text = "aqi", fontSize = 14.sp, color = Color.Black)
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(text = mapState.currentAqi.toString(), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+        }
 
-        // Bottom panel: A/B labels + V button
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .background(Color.White)
                 .navigationBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 20.dp)
         ) {
-            // A Label
-            LocationLabel(
-                label = "A",
-                locationName = mapState.locationA?.let {
-                    it.nickname.ifEmpty { it.name }
-                },
-                onClick = { onNavigateToLocationDetail("A") }
-            )
-
-            SectionDivider()
-
-            // B Label
-            LocationLabel(
-                label = "B",
-                locationName = mapState.locationB?.let {
-                    it.nickname.ifEmpty { it.name }
-                },
-                onClick = { onNavigateToLocationDetail("B") }
-            )
-
-            // V Button
-            VButton(
-                text = vButtonLabel,
-                onClick = {
-                    if (mapState.vButtonState == VButtonState.BOOK) {
-                        viewModel.onVButtonClicked()
-                        onNavigateToBooking()
-                    } else {
-                        viewModel.onVButtonClicked()
-                    }
-                },
-                enabled = !mapState.isLoading,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    MapLocationRow(
+                        label = "A",
+                        locationName = mapState.locationA?.let { it.nickname.ifEmpty { it.name } },
+                        onClick = { onNavigateToLocationDetail("A") }
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    MapLocationRow(
+                        label = "B",
+                        locationName = mapState.locationB?.let { it.nickname.ifEmpty { it.name } },
+                        onClick = { onNavigateToLocationDetail("B") }
+                    )
+                }
+                
+                Spacer(modifier = Modifier.width(16.dp))
+                
+                Button(
+                    onClick = {
+                        if (mapState.vButtonState == VButtonState.BOOK) {
+                            viewModel.onVButtonClicked()
+                            onNavigateToBooking()
+                        } else {
+                            viewModel.onVButtonClicked()
+                        }
+                    },
+                    modifier = Modifier
+                        .height(124.dp)
+                        .width(72.dp),
+                    shape = RoundedCornerShape(8.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = YellowPrimary, contentColor = Black),
+                    contentPadding = PaddingValues(0.dp)
+                ) {
+                    Text(text = "V", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                }
+            }
         }
 
-        // Loading indicator
         if (mapState.isLoading) {
             CircularProgressIndicator(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .offset(y = (-100).dp),
+                modifier = Modifier.align(Alignment.Center),
                 color = YellowPrimary
             )
         }
     }
 }
 
-@Composable
-fun CenterMarker() {
-    // Black pin marker centered on map
-    Box(contentAlignment = Alignment.Center) {
-        // Outer circle
-        Surface(
-            modifier = Modifier.size(24.dp),
-            shape = androidx.compose.foundation.shape.CircleShape,
-            color = Black
-        ) {}
-        // Inner white dot
-        Surface(
-            modifier = Modifier.size(10.dp),
-            shape = androidx.compose.foundation.shape.CircleShape,
-            color = Color.White
-        ) {}
-        // Stem - offset below circle
-        Box(
-            modifier = Modifier
-                .size(width = 2.dp, height = 12.dp)
-                .offset(y = 18.dp)
-                .background(Black)
-        )
-    }
+private fun bitmapDescriptorFromVector(context: Context, vectorResId: Int): BitmapDescriptor? {
+    MapsInitializer.initialize(context)
+    val drawable = ContextCompat.getDrawable(context, vectorResId) ?: return null
+    if (drawable.intrinsicWidth <= 0 || drawable.intrinsicHeight <= 0) return null
+    drawable.setBounds(0, 0, drawable.intrinsicWidth, drawable.intrinsicHeight)
+    val bitmap = Bitmap.createBitmap(drawable.intrinsicWidth, drawable.intrinsicHeight, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    drawable.draw(canvas)
+    return BitmapDescriptorFactory.fromBitmap(bitmap)
 }
